@@ -95,6 +95,38 @@ jobs:
       - name: Test (integration)
         run: dotnet test tests/TeleForge.Integration.Tests --configuration Release
 
+  compose:
+    name: Compose smoke test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infrastructure
+    env:
+      # Use webhook mode so this check makes no Telegram API requests.
+      BOT_TRANSPORT: Webhook
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose config --quiet
+      - run: docker compose up --build --wait --wait-timeout 180 ingress sender grafana
+      - name: Verify monitoring and both service targets
+        run: |
+          set -euo pipefail
+          curl --fail --retry 12 --retry-connrefused --retry-delay 3 http://localhost:3000/api/health
+          for attempt in {1..12}; do
+            if curl -fsS http://localhost:9090/api/v1/targets |
+                jq -e '[.data.activeTargets[] | select(.health == "up") | .labels.instance] | sort == ["ingress:9464", "sender:9465"]'; then
+              exit 0
+            fi
+            echo "Waiting for both Prometheus targets (attempt $attempt)"
+            sleep 5
+          done
+          curl -fsS http://localhost:9090/api/v1/targets
+          exit 1
+      - if: failure()
+        run: docker compose logs --tail 100
+      - if: always()
+        run: docker compose down --volumes
+
   pack:
     name: Pack
     runs-on: ubuntu-latest
@@ -112,7 +144,7 @@ jobs:
       - name: Assert the exact set of packages
         run: |
           set -euo pipefail
-          actual=$(cd artifacts && ls *.nupkg | sed 's/\.[0-9].*//' | sort | tr '\n' ' ')
+          actual=$(find artifacts -maxdepth 1 -type f -name '*.nupkg' -printf '%f\n' | sed 's/\.[0-9].*//' | sort | tr '\n' ' ')
           expected="TeleForge.Analyzers TeleForge.Consumer TeleForge.Contracts TeleForge.Core TeleForge.Hosting TeleForge.Messaging TeleForge.Messaging.Abstractions TeleForge.Messaging.MassTransit TeleForge.Observability TeleForge.Payments TeleForge.Payments.Abstractions TeleForge.Payments.Crypto TeleForge.Payments.Fragment TeleForge.RateLimiting.Abstractions TeleForge.RateLimiting.Redis TeleForge.Routing TeleForge.Routing.Abstractions TeleForge.Streaming TeleForge.Templates TeleForge.Templates.DotNet TeleForge.TestUtilities "
           if [ "$actual" != "$expected" ]; then
             echo "::error::Unexpected package set."
@@ -122,4 +154,4 @@ jobs:
           fi
           # Analyzers and the dotnet-new template pack ship no lib/ output, so they have
           # no symbol package: 21 packages, 19 symbol packages.
-          test "$(ls artifacts/*.snupkg | wc -l)" -eq 19
+          test "$(find artifacts -maxdepth 1 -type f -name '*.snupkg' | wc -l)" -eq 19

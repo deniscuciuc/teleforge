@@ -4,7 +4,7 @@ This folder provides a ready-to-run Prometheus + Grafana setup for TeleForge met
 
 ## What is included
 
-- `docker-compose.yml` for Prometheus and Grafana
+- `docker-compose.yml` for the ingress and sender services, RabbitMQ, Redis, Prometheus and Grafana
 - Prometheus scrape configuration in `prometheus/prometheus.yml`
 - PrometheusRule examples in `prometheus/prometheus-rule-examples.yaml`
 - Grafana datasource and dashboard provisioning in `grafana/provisioning/`
@@ -12,28 +12,36 @@ This folder provides a ready-to-run Prometheus + Grafana setup for TeleForge met
 
 ## Start stack
 
+From the repository root, set `BOT_TOKEN` in your environment, then run
+
 ```bash
-docker compose -f infrastructure/docker-compose.yml up -d
+docker compose -f infrastructure/docker-compose.yml up --build -d
 ```
+
+Prometheus scrapes `ingress:9464/metrics/` and `sender:9465/metrics/` on the Compose network.
+Check both on the [targets page](http://localhost:9090/targets).
 
 ## Endpoints
 
 - Prometheus: http://localhost:9090
 - Grafana: http://localhost:3000 (admin/admin)
 
-## Configure your bot
+## Monitor a bot running on the host instead
 
-Enable metrics in your app:
+Run only `prometheus` and `grafana` to leave port 9464 free. Enable metrics on an interface
+reachable from Docker and restrict access to the monitoring network.
 
 ```csharp
 builder.Services.AddTelegramObservability(options =>
 {
     options.EnablePrometheusExporter = true;
-    options.PrometheusUriPrefixes = ["http://localhost:9464/"];
+    options.PrometheusUriPrefixes = ["http://+:9464/"];
 });
 ```
 
-Prometheus will scrape this endpoint from Docker using `host.docker.internal:9464`.
+In `prometheus/prometheus.yml`, replace the two Compose targets with `host.docker.internal:9464`
+and set `metrics_path: /metrics`. On Linux, add `host.docker.internal:host-gateway` under
+`extra_hosts` on the Prometheus service if your Docker installation does not define that name.
 
 ## Dashboards
 

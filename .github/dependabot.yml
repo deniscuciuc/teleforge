@@ -5,9 +5,19 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    ignore:
+      # MassTransit 9 changes the license for applications and their CI.
+      - dependency-name: "MassTransit*"
+        update-types: ["version-update:semver-major"]
+      # Keep these packages aligned with the supported .NET runtime.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.Threading.RateLimiting"
+        update-types: ["version-update:semver-major"]
     groups:
-      microsoft-extensions:
-        patterns: ["Microsoft.Extensions.*"]
+      dotnet-servicing:
+        patterns: ["Microsoft.Extensions.*", "Microsoft.AspNetCore.Mvc.Testing", "Microsoft.EntityFrameworkCore.Sqlite", "System.Threading.RateLimiting"]
+        update-types: ["minor", "patch"]
       telegram:
         patterns: ["Telegram.Bot"]
       messaging:
