@@ -1,7 +1,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY Directory.Build.props Directory.Packages.props global.json nuget.config ./
+COPY .editorconfig Directory.Build.props Directory.Packages.props global.json nuget.config ./
 COPY src/ src/
 COPY services/ services/
 
