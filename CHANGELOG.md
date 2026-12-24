@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Compose services now build from the standalone repository and include the HTTP
+  health probe. Prometheus scrapes both ingress and sender on the Compose network.
+- Updated the integration tests' transitive WebUtilities dependency to 2.3.14 and
+  aligned .NET dependencies on 10.0.16. MassTransit remains on 8.5.8.
+
+### Changed
+
+- The monitoring stack now uses Prometheus 3.16.0 and Grafana 13.3.2. Back up existing
+  monitoring volumes before upgrading.
+
 ## [0.2.0] - 2026-09-11
 
 ### Breaking
